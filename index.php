@@ -1,3 +1,4 @@
+
 <?php
 include "koneksi.php";
 include "fungsi.php";
@@ -13,13 +14,23 @@ $jml_pinjam = $d['jml'];
 
 $q = mysqli_query($conn, "SELECT SUM(denda) AS total FROM peminjaman");
 $d = mysqli_fetch_assoc($q);
-$total_denda = $d['total'];
+$total_denda = $d['total'] ?? 0;
+
+// data untuk notifikasi stok menipis
+$q_stok = mysqli_query($conn, "SELECT id, kode, nama, stok FROM alat WHERE stok <= 3 ORDER BY stok ASC, nama ASC");
+$alat_stok_menipis = [];
+
+while ($r = mysqli_fetch_assoc($q_stok)) {
+    $alat_stok_menipis[] = $r;
+}
 
 // data untuk grafik
 $nama_bulan = array('Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des');
 $label = array();
 $nilai = array();
+
 $q = mysqli_query($conn, "SELECT MONTH(tgl_pinjam) AS bln, COUNT(*) AS jml FROM peminjaman GROUP BY MONTH(tgl_pinjam) ORDER BY bln");
+
 while ($r = mysqli_fetch_assoc($q)) {
     $label[] = $nama_bulan[$r['bln'] - 1];
     $nilai[] = (int)$r['jml'];
@@ -35,11 +46,13 @@ while ($r = mysqli_fetch_assoc($q)) {
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
+
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
     <a class="navbar-brand" href="index.php">SiPinjam</a>
     <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#menu">
         <span class="navbar-toggler-icon"></span>
     </button>
+
     <div class="collapse navbar-collapse" id="menu">
         <ul class="navbar-nav">
             <li class="nav-item active"><a class="nav-link" href="index.php">Dashboard</a></li>
@@ -52,6 +65,7 @@ while ($r = mysqli_fetch_assoc($q)) {
 </nav>
 
 <div class="container mt-4">
+
     <h3>Sistem Peminjaman Alat Laboratorium</h3>
     <p class="text-muted">Laboratorium Teknik Komputer - Jam layanan 08.00-16.00 WIB</p>
 
@@ -64,6 +78,7 @@ while ($r = mysqli_fetch_assoc($q)) {
                 </div>
             </div>
         </div>
+
         <div class="col-md-4">
             <div class="card text-white bg-warning mb-3">
                 <div class="card-body">
@@ -72,6 +87,7 @@ while ($r = mysqli_fetch_assoc($q)) {
                 </div>
             </div>
         </div>
+
         <div class="col-md-4">
             <div class="card text-white bg-danger mb-3">
                 <div class="card-body">
@@ -82,21 +98,88 @@ while ($r = mysqli_fetch_assoc($q)) {
         </div>
     </div>
 
+    <!-- Notifikasi stok alat menipis -->
+    <div class="card mt-2 mb-4">
+        <div class="card-body">
+            <h5 class="mb-3">Notifikasi Stok Alat Menipis</h5>
+
+            <?php if (count($alat_stok_menipis) > 0) { ?>
+
+                <div class="alert alert-warning mb-3">
+                    <strong>Perhatian!</strong>
+                    Terdapat <?php echo count($alat_stok_menipis); ?>
+                    jenis alat dengan stok 3 atau kurang.
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped mb-0">
+                        <thead class="thead-dark">
+                            <tr>
+                                <th>No</th>
+                                <th>Kode Alat</th>
+                                <th>Nama Alat</th>
+                                <th>Stok Tersisa</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php
+                            $no = 1;
+                            foreach ($alat_stok_menipis as $alat) {
+                            ?>
+                                <tr>
+                                    <td><?php echo $no++; ?></td>
+                                    <td><?php echo htmlspecialchars($alat['kode']); ?></td>
+                                    <td><?php echo htmlspecialchars($alat['nama']); ?></td>
+                                    <td>
+                                        <strong class="text-danger">
+                                            <?php echo $alat['stok']; ?>
+                                        </strong>
+                                    </td>
+                                    <td>
+                                        <?php if ($alat['stok'] == 0) { ?>
+                                            <span class="badge badge-danger">Stok Habis</span>
+                                        <?php } else { ?>
+                                            <span class="badge badge-warning">Stok Menipis</span>
+                                        <?php } ?>
+                                    </td>
+                                </tr>
+                            <?php } ?>
+                        </tbody>
+                    </table>
+                </div>
+
+            <?php } else { ?>
+
+                <div class="alert alert-success mb-0">
+                    Semua stok alat dalam kondisi aman.
+                </div>
+
+            <?php } ?>
+        </div>
+    </div>
+
+    <!-- Grafik peminjaman -->
     <div class="card mt-2">
         <div class="card-body">
             <h5>Grafik Peminjaman per Bulan</h5>
             <canvas id="grafik" height="100"></canvas>
         </div>
     </div>
+
 </div>
 
-<footer class="text-center text-muted mt-5 mb-3">&copy; 2026 Lab Teknik Komputer - Politeknik Negeri Medan</footer>
+<footer class="text-center text-muted mt-5 mb-3">
+    &copy; 2026 Lab Teknik Komputer - Politeknik Negeri Medan
+</footer>
 
 <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js"></script>
+
 <script>
 var ctx = document.getElementById('grafik').getContext('2d');
+
 var grafik = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -109,10 +192,16 @@ var grafik = new Chart(ctx, {
     },
     options: {
         scales: {
-            yAxes: [{ ticks: { beginAtZero: true, stepSize: 1 } }]
+            yAxes: [{
+                ticks: {
+                    beginAtZero: true,
+                    stepSize: 1
+                }
+            }]
         }
     }
 });
 </script>
+
 </body>
 </html>
